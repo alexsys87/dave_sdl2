@@ -1,0 +1,20 @@
+# Build artifacts
+build/
+dist/
+*.o
+*.exe
+*.bmp
+*.ppm
+
+# Raw screenshot captures
+docs/screenshots/raw/
+
+# Reference source and original game files (not part of the port)
+original/
+
+# Runtime save/config file
+CTLPANEL.DD2
+
+# Python
+__pycache__/
+*.pyc
