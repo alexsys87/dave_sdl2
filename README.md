@@ -45,6 +45,10 @@
   (`src/generated/assets.c`), включая уровни, `EGATILES`, `S_DAVE` / `S_CHUNK1` / `S_CHUNK2` /
   `S_FRANK` / `S_MASTER`, `TITLE1/2`, `STARPIC`, `INTRO`, `PROGPIC`, `MAPHEAD`, `FONT`, `ENDSCRN`,
   `EGAHEAD`, `EGAGRAPH` и `SOUNDS`.
+- **Иконка приложения**: красная кепка Дэйва в профиль (козырьком вправо, без пуговки сверху) в
+  размерах 16–256 px (`assets/dave.ico`) встроена в ресурсы `dave.exe` через `src/dave.rc` и
+  дополнительно задаётся окну через `SDL_SetWindowIcon` (`src/icon_data.c`). Иконка генерируется
+  скриптом `tools/make_icon.py` без сторонних библиотек; превью — `docs/icon.png`.
 - **`--smoke-test`** — headless-проверка сборки: инициализация, загрузка уровня 1, отрисовка кадра
   и проверка ненулевой EGA-памяти; используется при сборке для автопроверки.
 
@@ -185,8 +189,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
    - MinGW-w64 GCC 16.2.0 (winlibs, x86_64, UCRT, posix-seh) — компилятор, линкер, `objdump`;
    - официальный SDL2 2.32.10 (MinGW devel, `libSDL2.a` + `libSDL2main.a`).
    Права администратора не нужны, в систему ничего не устанавливается. Повторные сборки тулчейн не трогают.
-2. **Компиляция.** Все `src\*.c` (включая `src\generated\assets.c`) собираются с
-   `-std=c11 -Wall -Wextra -O2` без предупреждений.
+2. **Компиляция.** Все `src\*.c` (включая `src\generated\assets.c` и `src\icon_data.c`) собираются с
+   `-std=c11 -Wall -Wextra -O2` без предупреждений; `src\dave.rc` компилируется `windres` и встраивает
+   иконку приложения `assets\dave.ico` в ресурсы exe.
 3. **Линковка.** `dist\dave.exe` (GUI-подсистема, без консольного окна) со статическими SDL2 и MinGW runtime.
    После линковки скрипт проверяет таблицу импорта: недопустимых DLL (`SDL2.dll`, `libgcc`,
    `libwinpthread` и т. п.) быть не должно.
@@ -231,6 +236,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -KitDir D:\tools\s
 ```powershell
 $kit = "$env:LOCALAPPDATA\sdl2-win-kit"
 $gcc = "$kit\mingw64\bin\x86_64-w64-mingw32-gcc.exe"
+$windres = "$kit\mingw64\bin\windres.exe"
 $sdl = "$kit\SDL2-2.32.10\x86_64-w64-mingw32"
 
 # 1. компиляция всех исходников
@@ -243,6 +249,10 @@ Get-ChildItem src -Recurse -Filter *.c | ForEach-Object {
     $objs += $o
 }
 
+# 1b. ресурс с иконкой приложения
+& $windres --include-dir assets -i src\dave.rc -o build\obj\dave.res.o -O coff
+$objs += "build\obj\dave.res.o"
+
 # 2. линковка (порядок библиотек важен)
 & $gcc $objs -o dist\dave.exe -lmingw32 "$sdl\lib\libSDL2main.a" "$sdl\lib\libSDL2.a" -lm `
       -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 `
@@ -253,8 +263,11 @@ Get-ChildItem src -Recurse -Filter *.c | ForEach-Object {
 
 ```
 dave_sdl2/
-├─ build.ps1              сборка одной командой (тулчейн + компиляция + статическая линковка + smoke-тест)
+├─ build.ps1              сборка одной командой (тулчейн + компиляция + ресурс иконки + линковка + smoke-тест)
 ├─ build.cmd              обёртка для запуска build.ps1 двойным кликом
+├─ assets/
+│  ├─ dave.ico            иконка приложения (16–256 px, красная кепка Дэйва в профиль)
+│  └─ dave_icon.png       исходник/превью иконки 256×256
 ├─ src/
 │  ├─ dd2.h               общие типы и объявления порта (объекты, состояния, глобалы)
 │  ├─ platform.c / .h     окно SDL2, ввод (SDL → скан-коды IBM PC), таймер 140 Гц, PC speaker, звук
@@ -266,13 +279,18 @@ dave_sdl2/
 │  ├─ idlib.c             порт IDLIBC.C: HUFF/RLE, шрифты, окна, печать, меню, ввод, контролы
 │  ├─ devmenu.c           инженерное меню (F9): оверлей, ввод, флаги читов; DEV_MENU_ENABLED
 │  ├─ idasm.c             порт IDASM.ASM: RNG, NoBiosKey, WaitVBL, скан-коды
+│  ├─ dave.rc             Windows-ресурс: встраивание assets/dave.ico в exe
+│  ├─ icon_data.c         сгенерированные 64×64 RGBA для SDL_SetWindowIcon
 │  └─ generated/
 │     ├─ assets.c         встроенные данные игры (25 файлов, 356 849 байт)
 │     └─ assets.h         таблица ассетов (имя → массив, размер)
 ├─ tools/
 │  ├─ embed_assets.py     генератор src/generated/assets.c из копии игры в original/
-│  └─ convert_shots.py    конвертация PPM 320×200 → PNG 3× для docs/screenshots
-├─ docs/screenshots/      скриншоты 960×600 для README
+│  ├─ convert_shots.py    конвертация PPM 320×200 → PNG 3× для docs/screenshots
+│  └─ make_icon.py        генератор иконки-кепки: assets/dave.ico, src/icon_data.c, docs/icon.png
+├─ docs/
+│  ├─ icon.png            превью иконки приложения 256×256
+│  └─ screenshots/        скриншоты 960×600 для README
 ├─ LICENSE                GPL-2.0 (текст лицензии восстановленного исходника)
 ├─ NOTICE.md              авторство исходника и прав на игру
 └─ README.md
@@ -322,11 +340,14 @@ dave_sdl2/
 - Инженерное меню рисуется теми же примитивами (`DrawWindow`, `Bar`, `CPPrint`, `PPrint`), что и окна
   игры; на время оверлея EGA-память, палитра, CRTC и геометрия экрана сохраняются, а modal-цикл
   `platform_modal_*` не тикает таймер и не копит отставание после закрытия.
+- Иконка приложения (красная кепка Дэйва в профиль, козырьком вправо) встроена в PE-ресурсы через
+  `src/dave.rc`/`assets/dave.ico` (размеры 16, 24, 32, 48, 64, 128, 256) и дополнительно задаётся окну
+  через `SDL_SetWindowIcon` из `src/icon_data.c` (64×64 RGBA).
 
 ## Проверено
 
 - `build.ps1` (и `build.cmd`): сборка без предупреждений, статическая линковка (в импортах только
-  системные DLL), `dist\dave.exe` — 2 847 744 байт (с включённым меню), smoke-тест пройден.
+  системные DLL), `dist\dave.exe` — 2 874 368 байт (с меню и иконкой), smoke-тест пройден.
 - Загрузчики данных проверены против оригинального исходника и содержимого файлов: HUFF (все `S_*`,
   `STARPIC`, `TITLE1/2`, `PROGPIC`), RLEB (`INTRO.DD2`), RLEW (`LEVEL01–08`, размеры и заголовки),
   `EGATILES` (128 байт/тайл), `MAPHEAD` (смещения плоскостей), `FONT`, `EGAHEAD`/`EGAGRAPH` (`DrawPic`,
@@ -341,6 +362,8 @@ dave_sdl2/
   высокий прыжок (уровень 3, Дэйв почти достаёт до потолка), бесконечный боезапас (12 выстрелов — на
   HUD по-прежнему 8 зарядов). Сборка с `DEV_MENU_ENABLED 0` собирается без предупреждений,
   `--smoke-test` проходит, `F9` и цифры 1–8 на титуле ничего не делают.
+- Иконка-кепка проверена в собранном `dist\dave.exe`: `ExtractAssociatedIcon` возвращает 32×32 кепку
+  в профиль (козырьком вправо, без пуговки), а окно игры получает ту же иконку через `WM_GETICON`.
 
 ### Известные отличия и ограничения
 
@@ -349,5 +372,4 @@ dave_sdl2/
 - Звук PC speaker синтезируется упрощённым меандром (без аналоговых фильтров и точной эмуляции
   динамика); на слух в среде сборки не выверялся.
 - Ориентир — версия игры из `original/game` (`DAVE.EXE`); данные другой версии могут отличаться.
-- Иконка приложения не встроена (стандартная иконка SDL-окна).
 - Файл `CTLPANEL.DD2` создаётся в текущем каталоге, а не в `%APPDATA%`.

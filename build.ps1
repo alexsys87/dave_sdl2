@@ -13,7 +13,7 @@
          SDL2-2.32.10\x86_64-w64-mingw32\{include,lib}  official SDL2 2.32.10 (MinGW devel)
        Nothing is installed system-wide and no administrator rights are needed.
     2. Compiles every src\*.c (including the generated embedded game data) with
-       -std=c11 -Wall -Wextra -O2.
+       -std=c11 -Wall -Wextra -O2 and embeds the application icon from src\dave.rc.
     3. Links dist\dave.exe (GUI subsystem, static SDL2, no SDL2.dll) and verifies
        that only system DLLs are imported.
     4. Runs the built-in smoke test (headless render of level 1); disable with -NoSmokeTest.
@@ -203,6 +203,7 @@ try {
     }
     $gccBin  = Join-Path $KitDir 'mingw64\bin'
     $script:gcc = Join-Path $gccBin 'x86_64-w64-mingw32-gcc.exe'
+    $script:windres = Join-Path $gccBin 'windres.exe'
     $objdump = Join-Path $gccBin 'objdump.exe'
     $sdlRoot = Find-Sdl2Root $KitDir
     $sdlInc  = Join-Path $sdlRoot 'x86_64-w64-mingw32\include'
@@ -238,6 +239,16 @@ try {
         & $script:gcc @cflags @('-c', $s.FullName, '-o', $obj)
         if ($LASTEXITCODE -ne 0) { throw "Compilation failed: $($s.FullName)" }
         $script:objs += $obj
+    }
+
+    # Windows resource: application icon (Dave's red cap).
+    $rcFile = Join-Path $srcRoot 'dave.rc'
+    if (Test-Path -LiteralPath $rcFile) {
+        $resObj = Join-Path $objDir 'dave.res.o'
+        Write-Host "  RC   src\dave.rc (application icon)"
+        & $script:windres '--include-dir' (Join-Path $ProjectDir 'assets') '-i' $rcFile '-o' $resObj '-O' 'coff'
+        if ($LASTEXITCODE -ne 0) { throw "Resource compilation failed: $rcFile" }
+        $script:objs += $resObj
     }
 
     # --- 3. Link ---
