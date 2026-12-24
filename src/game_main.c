@@ -1049,7 +1049,7 @@ void TitleLoop (void)
 		c = ControlPlayer (1);
 		if (devmenu_has_level_jump ())
 			break;
-	} while (!(c.button1 || c.button2 || keydown[0x39]));
+	} while (!(c.button1 || keydown[0x39]));
 
 	ClearKeys ();
 	PlaySound (LEVELSTARTSND);

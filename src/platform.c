@@ -240,6 +240,21 @@ static void platform_present(void) {
     }
 }
 
+static int platform_alt_enter(const SDL_KeyboardEvent *key) {
+    if (!(key->keysym.mod & KMOD_ALT)) return 0;
+    return key->keysym.sym == SDLK_RETURN || key->keysym.sym == SDLK_KP_ENTER;
+}
+
+static void platform_toggle_fullscreen(void) {
+    int flags;
+    if (!g_window) return;
+    flags = SDL_GetWindowFlags(g_window);
+    if (flags & SDL_WINDOW_FULLSCREEN)
+        SDL_SetWindowFullscreen(g_window, 0);
+    else
+        SDL_SetWindowFullscreen(g_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+}
+
 static char g_modal_keydown[128];
 
 void platform_modal_begin(void) {
@@ -264,6 +279,10 @@ int platform_modal_update(void) {
         } else if (ev.type == SDL_KEYDOWN) {
             int sc;
             if (ev.key.repeat) continue;
+            if (platform_alt_enter(&ev.key)) {
+                platform_toggle_fullscreen();
+                continue;
+            }
             sc = sdl_to_bios_scan(ev.key.keysym.scancode);
             if (sc > 0 && sc < 128) g_modal_keydown[sc] = 1;
         } else if (ev.type == SDL_KEYUP) {
@@ -295,6 +314,10 @@ void platform_update(void) {
             exit(0);
         } else if (ev.type == SDL_KEYDOWN) {
             int sc;
+            if (!ev.key.repeat && platform_alt_enter(&ev.key)) {
+                platform_toggle_fullscreen();
+                continue;
+            }
             if (ev.key.keysym.scancode == SDL_SCANCODE_F9 && devmenu_enabled()) {
                 if (!ev.key.repeat) devmenu_request();
                 continue;
