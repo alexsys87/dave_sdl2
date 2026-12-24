@@ -847,7 +847,7 @@ void TitleTimer (void)
 
 void WaitTitle (void)
 {
-	while (titletime < 20)
+	while (titletime < 20 && !devmenu_has_level_jump())
 	{
 		platform_update ();
 		if (NBKscan & 0x80)
@@ -1020,6 +1020,14 @@ void TitleLoop (void)
 	DrawTitle ();
 	FadeIn ();
 
+	if (devmenu_has_level_jump())
+	{
+		ClearKeys ();
+		PlaySound (LEVELSTARTSND);
+		GameLoop ();
+		return;
+	}
+
 	i = originxglobal = 0;
 	do
 	{
@@ -1039,6 +1047,8 @@ void TitleLoop (void)
 			CopyEGA (80,200,0x4000,0);
 		}
 		c = ControlPlayer (1);
+		if (devmenu_has_level_jump ())
+			break;
 	} while (!(c.button1 || c.button2 || keydown[0x39]));
 
 	ClearKeys ();
@@ -1304,6 +1314,11 @@ int main (int argc, char **argv)
 			Intro ();
 	}
 	debugok = 0;
+	if (devmenu_has_level_jump ())
+	{
+		ClearKeys ();
+		GameLoop ();
+	}
 	for (;;)
 		TitleLoop ();
 	Quit ("");
@@ -1721,6 +1736,13 @@ void PlayLoop (void)
 	fireready = 0;
 	do
 	{
+		if (devmenu_has_level_jump ())
+		{
+			playstate = ex_completed;
+			break;
+		}
+		if (devmenu_infinite_ammo ())
+			shells = 8;
 		CalcTics ();
 		c = ControlPlayer (1);
 		if (!c.button2)
@@ -1832,6 +1854,11 @@ void PlayLoop (void)
 				objlist[1].state = &s_delbertfall;
 			}
 		}
+		if (devmenu_has_level_jump ())
+		{
+			playstate = ex_completed;
+			break;
+		}
 	} while ((playstate == ex_playing || playstate == ex_bossdead) && !resetgame);
 }
 
@@ -1843,6 +1870,21 @@ void PlayLoop (void)
 =
 =================
 */
+
+/* Apply a level selected in the engineering menu (F9). */
+static int devmenu_apply_jump (void)
+{
+	int16_t target;
+
+	if (!devmenu_take_level_jump (&target))
+		return 0;
+	level = target;
+	loadedlevel = -1;
+	resetgame = 0;
+	if (lives <= 0)
+		lives = 4;
+	return 1;
+}
 
 void GameLoop (void)
 {
@@ -1863,10 +1905,15 @@ restart:
 
 	do
 	{
+		devmenu_apply_jump ();
 		FadeOut ();
 		SetLineWidth (64);
+		if (devmenu_has_level_jump ())
+			continue;
 		if (!keydown[1])
 			LevelIntro ();
+		if (devmenu_apply_jump ())
+			continue;
 		ClearKeys ();
 		lastobjindex = 1;
 		timecount = lasttimecount = tics = 0;
@@ -1877,13 +1924,20 @@ restart:
 		StopDrive ();
 		if (int8hook)
 			WaitTitle ();
+		if (devmenu_apply_jump ())
+			continue;
 		FadeOut ();
+		if (devmenu_has_level_jump ())
+			continue;
 		CenterScreen ();
 		fadein = 1;
 		shells = 8;
 		debugok = 1;
 		PlayLoop ();
 		debugok = 0;
+
+		if (devmenu_apply_jump ())
+			continue;
 
 		if (noendscreen)
 			break;
@@ -1946,7 +2000,8 @@ restart:
 					break;
 				WaitVBL (20);
 			}
-			lives--;
+			if (!devmenu_infinite_lives ())
+				lives--;
 			if (lives == 0)
 			{
 				ExpWin (17,3);
@@ -1964,6 +2019,7 @@ restart:
 			if (level == 9)
 				WinGame ();
 		}
+		devmenu_apply_jump ();
 	} while (lives && level < 9);
 
 	if (score > highscore)

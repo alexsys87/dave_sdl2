@@ -957,17 +957,25 @@ void PlayerControl (void)
 
 void PlayerThink (void)
 {
+	if (devmenu_infinite_ammo() &&
+	    (obj.state == &s_davereload1 || obj.state == &s_davereload3))
+	{
+		shells = 8;
+		ChangeState (&s_davestand);
+		return;
+	}
+
 	if (c.button1)
 	{
 		if (!jumpheld)
 		{
 			jumpheld = 1;
-			jumptime = 14;
+			jumptime = (uint16_t)devmenu_jump_time();
 			if (c.dir == west || c.dir == east)
 				obj.xspeed = obj.xdir*24;
 			else
 				obj.xspeed = 0;
-			obj.yspeed = -40;
+			obj.yspeed = (int16_t)devmenu_jump_speed();
 			ChangeState (&s_davejump1);
 			PlaySound (JUMPSND);
 			return;
@@ -987,7 +995,7 @@ void PlayerThink (void)
 	if ((int16_t)c.dir != lastdir)
 		PlayerControl ();
 
-	if (obj.state == &s_davestand && shells < 8)
+	if (obj.state == &s_davestand && shells < 8 && !devmenu_infinite_ammo())
 	{
 		idletime = idletime + tics;
 		if (idletime > 30)
@@ -1099,9 +1107,9 @@ void UpDownThink (void)
 	{
 		if (obj.ydir < 0)
 		{
-			jumptime = 14;
+			jumptime = (uint16_t)devmenu_jump_time();
 			obj.xspeed = 0;
-			obj.yspeed = -40;
+			obj.yspeed = (int16_t)devmenu_jump_speed();
 			ChangeState (&s_davejump1);
 			PlaySound (JUMPSND);
 			return;
@@ -1138,6 +1146,12 @@ void UpDownThink (void)
 void FidgetThink (void)
 {
 	PlaySound (RELOADSND);
+	if (devmenu_infinite_ammo())
+	{
+		shells = 8;
+		ChangeState (&s_davestand);
+		return;
+	}
 	if (++shells == 8)
 		ChangeState (&s_davestand);
 }
@@ -1320,7 +1334,7 @@ void ShootThink (void)
 		break;
 	}
 
-	if (!godmode)
+	if (!godmode && !devmenu_infinite_ammo())
 		shells--;
 
 	switch (obj.ydir)
@@ -1577,7 +1591,7 @@ void PlayerContact (objtype *ob, register objtype *hit)
 		break;
 	}
 
-	if (godmode && playstate < 0)
+	if ((godmode || devmenu_invincible()) && playstate < 0)
 		playstate = ex_playing;
 }
 
@@ -1682,7 +1696,8 @@ void CheckTiles (void)
 				}
 				break;
 			case 13:
-				playstate = ex_deadlytile;
+				if (!devmenu_invincible())
+					playstate = ex_deadlytile;
 				break;
 			case 99:
 				playstate = ex_completed;

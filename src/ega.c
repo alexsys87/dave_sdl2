@@ -8,6 +8,7 @@ static uint16_t crtc_offset_words = 32;
 static uint8_t pel_pan = 0;
 static uint8_t palette_map[16];
 static uint8_t border_color = 0;
+static int palette_step = 3;
 
 uint16_t linewidth = 64;
 uint16_t screenofs = 0;
@@ -45,8 +46,25 @@ void ega_set_palette_step(int step) {
     int i;
     if (step < 0) step = 0;
     if (step > 3) step = 3;
+    palette_step = step;
     for (i = 0; i < 16; i++) palette_map[i] = ega_colors[step][i];
     border_color = ega_colors[step][16];
+}
+
+int ega_get_palette_step(void) {
+    return palette_step;
+}
+
+void ega_get_display(uint16_t *crtc, uint16_t *offset_words, uint8_t *pel) {
+    if (crtc) *crtc = crtc_start;
+    if (offset_words) *offset_words = crtc_offset_words;
+    if (pel) *pel = pel_pan;
+}
+
+void ega_set_display(uint16_t crtc, uint16_t offset_words, uint8_t pel) {
+    crtc_start = crtc;
+    crtc_offset_words = offset_words;
+    pel_pan = (uint8_t)(pel & 7);
 }
 
 void ega_set_default_colors(void) {

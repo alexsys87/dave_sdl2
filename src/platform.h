@@ -27,6 +27,9 @@ extern uint16_t ylookup[256];
 void ega_init(void);
 void ega_render_rgb(uint8_t *rgb);
 void ega_set_palette_step(int step);
+int  ega_get_palette_step(void);
+void ega_get_display(uint16_t *crtc, uint16_t *offset_words, uint8_t *pel);
+void ega_set_display(uint16_t crtc, uint16_t offset_words, uint8_t pel);
 void ega_set_default_colors(void);
 int  ega_write_ppm(const char *path);
 
@@ -70,6 +73,12 @@ void platform_wait_vbl(int frames);
 void platform_sleep_ms(int ms);
 int  platform_headless(void);
 void platform_set_sounds(const uint8_t *data);
+
+/* modal input/presentation for the developer menu (timers stay paused) */
+void platform_modal_begin(void);
+void platform_modal_end(void);
+int  platform_modal_update(void);
+int  platform_modal_key(int scancode);
 
 /* input helpers used by the platform event pump */
 void host_key_event(int scancode, int ascii, int down);

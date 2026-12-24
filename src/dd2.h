@@ -229,6 +229,7 @@ extern int16_t panx, pany;
 extern int32_t picoffset;
 extern uint16_t px, py, pxl, pxh, pyl, pyh, fontcolor, pdrawmode;
 extern int16_t sx, sy, leftedge, screencenterx, screencentery;
+extern int16_t win_xl, win_yl, win_xh, win_yh;
 
 /* IDLIB.C graphics */
 extern spritetype image;
@@ -399,6 +400,20 @@ int Rnd(int maxval);
 void InitRndT(int randomize);
 int RndT(void);
 void WaitVBL(int number);
+
+/* devmenu.c - engineering menu (enabled/disabled by DEV_MENU_ENABLED there) */
+int devmenu_enabled(void);
+void devmenu_request(void);
+int devmenu_take_request(void);
+void devmenu_run(void);
+int devmenu_invincible(void);
+int devmenu_infinite_lives(void);
+int devmenu_high_jump(void);
+int devmenu_jump_time(void);
+int devmenu_jump_speed(void);
+int devmenu_infinite_ammo(void);
+int devmenu_has_level_jump(void);
+int devmenu_take_level_jump(int16_t *level_out);
 
 /* helpers */
 static inline uint16_t rd16(const void *p) {

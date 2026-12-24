@@ -227,6 +227,59 @@ static void sound_tick_once(void) {
     audio_generate_tick();
 }
 
+static void platform_present(void) {
+    if (g_renderer && g_texture) {
+        ega_render_rgb(g_rgb);
+        SDL_UpdateTexture(g_texture, NULL, g_rgb, 320 * 3);
+        SDL_RenderClear(g_renderer);
+        SDL_RenderCopy(g_renderer, g_texture, NULL, NULL);
+        SDL_RenderPresent(g_renderer);
+    }
+}
+
+static char g_modal_keydown[128];
+
+void platform_modal_begin(void) {
+    memset(g_modal_keydown, 0, sizeof(g_modal_keydown));
+    memset(keydown, 0, sizeof(keydown));
+    NBKscan = 0;
+    NBKascii = 0;
+}
+
+void platform_modal_end(void) {
+    double now = elapsed_us();
+    g_tick_next_us = now;
+    g_frame_next_us = now + 1000000.0 / 70.0;
+}
+
+int platform_modal_update(void) {
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        if (ev.type == SDL_QUIT) {
+            platform_shutdown();
+            exit(0);
+        } else if (ev.type == SDL_KEYDOWN) {
+            int sc;
+            if (ev.key.repeat) continue;
+            sc = sdl_to_bios_scan(ev.key.keysym.scancode);
+            if (sc > 0 && sc < 128) g_modal_keydown[sc] = 1;
+        } else if (ev.type == SDL_KEYUP) {
+            int sc = sdl_to_bios_scan(ev.key.keysym.scancode);
+            if (sc > 0 && sc < 128) g_modal_keydown[sc] = 0;
+        } else if (ev.type == SDL_WINDOWEVENT &&
+                   ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            memset(g_modal_keydown, 0, sizeof(g_modal_keydown));
+        }
+    }
+    platform_present();
+    return 1;
+}
+
+int platform_modal_key(int scancode) {
+    if (scancode <= 0 || scancode >= 128) return 0;
+    return g_modal_keydown[scancode] ? 1 : 0;
+}
+
 void platform_update(void) {
     SDL_Event ev;
     double now;
@@ -238,10 +291,16 @@ void platform_update(void) {
             platform_shutdown();
             exit(0);
         } else if (ev.type == SDL_KEYDOWN) {
-            int sc = sdl_to_bios_scan(ev.key.keysym.scancode);
+            int sc;
+            if (ev.key.keysym.scancode == SDL_SCANCODE_F9 && devmenu_enabled()) {
+                if (!ev.key.repeat) devmenu_request();
+                continue;
+            }
+            sc = sdl_to_bios_scan(ev.key.keysym.scancode);
             if (ev.key.repeat) continue;
             host_key_event(sc, key_ascii(&ev.key.keysym), 1);
         } else if (ev.type == SDL_KEYUP) {
+            if (ev.key.keysym.scancode == SDL_SCANCODE_F9 && devmenu_enabled()) continue;
             int sc = sdl_to_bios_scan(ev.key.keysym.scancode);
             host_key_event(sc, 0, 0);
         }
@@ -253,13 +312,9 @@ void platform_update(void) {
         g_tick_next_us += TICK_US;
     }
 
-    if (g_renderer && g_texture) {
-        ega_render_rgb(g_rgb);
-        SDL_UpdateTexture(g_texture, NULL, g_rgb, 320 * 3);
-        SDL_RenderClear(g_renderer);
-        SDL_RenderCopy(g_renderer, g_texture, NULL, NULL);
-        SDL_RenderPresent(g_renderer);
-    }
+    platform_present();
+    if (devmenu_enabled() && devmenu_take_request())
+        devmenu_run();
 }
 
 void platform_wait_vbl(int frames) {

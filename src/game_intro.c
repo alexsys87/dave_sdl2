@@ -257,12 +257,13 @@ void Intro(void) {
         } else {
             frame++;
         }
-    } while (NBKscan <= 127 && frame <= STEPS);
+    } while (NBKscan <= 127 && frame <= STEPS && !devmenu_has_level_jump());
 
     platform_sound_stop_tone();
 
     for (i = 0; i < 200; i++) {
         WaitVBL(1);
+        if (devmenu_has_level_jump()) break;
         if (NBKscan > 127) {
             if (NBKscan == 0x97) {
                 screenofs = (uint16_t)(bufferofs ^ 0x4000);
