@@ -13,11 +13,13 @@
  *   Enter / Space    - toggle a cheat, or jump to the selected level
  *   1..8             - jump directly to that level
  *   F9 / Esc         - close the menu
+ *   Gamepad          - D-pad/stick: choose/change, A/Start: toggle or jump, B/Back: close
  *
  * The menu is opened at any time with F9.  The game timer is paused while
  * the menu is open and the EGA screen is saved and restored around it.
  */
 #include "dd2.h"
+#include "gamepad.h"
 
 #ifndef DEV_MENU_ENABLED
 #define DEV_MENU_ENABLED 1
@@ -174,6 +176,8 @@ void devmenu_run(void)
     uint8_t old_pel = 0;
     int old_step;
     uint8_t *saved_ega;
+    GamepadEdge pad_edge;
+    GamepadState pad_pressed;
 
     if (!fontseg || !picsegs[0]) return;
 
@@ -200,21 +204,25 @@ void devmenu_run(void)
     memset(prev, 0, sizeof(prev));
     draw_devmenu();
     platform_modal_update();
+    gamepad_edge_reset(&pad_edge);
 
     while (running) {
         int up, down, left, right, enter, esc, changed = 0;
 
         platform_sleep_ms(14);
         platform_modal_update();
+        gamepad_poll_pressed(&pad_edge, &pad_pressed);
 
-        up = platform_modal_key(KEY_UP) && !prev[KEY_UP];
-        down = platform_modal_key(KEY_DOWN) && !prev[KEY_DOWN];
-        left = platform_modal_key(KEY_LEFT) && !prev[KEY_LEFT];
-        right = platform_modal_key(KEY_RIGHT) && !prev[KEY_RIGHT];
+        up = (platform_modal_key(KEY_UP) && !prev[KEY_UP]) || pad_pressed.up;
+        down = (platform_modal_key(KEY_DOWN) && !prev[KEY_DOWN]) || pad_pressed.down;
+        left = (platform_modal_key(KEY_LEFT) && !prev[KEY_LEFT]) || pad_pressed.left;
+        right = (platform_modal_key(KEY_RIGHT) && !prev[KEY_RIGHT]) || pad_pressed.right;
         enter = (platform_modal_key(KEY_ENTER) && !prev[KEY_ENTER]) ||
-                (platform_modal_key(KEY_SPACE) && !prev[KEY_SPACE]);
+                (platform_modal_key(KEY_SPACE) && !prev[KEY_SPACE]) ||
+                pad_pressed.a || pad_pressed.start;
         esc = (platform_modal_key(KEY_ESC) && !prev[KEY_ESC]) ||
-              (platform_modal_key(KEY_F9) && !prev[KEY_F9]);
+              (platform_modal_key(KEY_F9) && !prev[KEY_F9]) ||
+              pad_pressed.b || pad_pressed.select;
 
         if (esc) {
             running = 0;

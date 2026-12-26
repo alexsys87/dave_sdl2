@@ -17,6 +17,7 @@
 
 
 #include "dd2.h"
+#include "gamepad.h"
 #include <math.h>
 
 //
@@ -149,8 +150,8 @@ void HelpScreen (void)
 	CPPrint ("Dangerous Dave Commands\n");
 	CPPrint ("-----------------------\n\n");
 	PPrint ("F2  : Sound on / off\n");
-	PPrint ("F3  : Keyboard mode / custom\n");
-	PPrint ("F4  : Joystick mode\n");
+	PPrint ("F3  : Keyboard remap\n");
+	PPrint ("F4  : Gamepad info\n");
 	PPrint ("F5  : Reset game\n");
 	PPrint ("ESC : Quit\n");
 	PPrint ("TAB : Status window\n\n");
@@ -159,6 +160,9 @@ void HelpScreen (void)
 	PPrint ("ALT : Button 2 (fire)\n");
 	PPrint ("UP / DOWN : Aim gun\n");
 	PPrint ("LEFT / RIGHT : move\n");
+	PPrint ("PAD : D-pad/stick = move+aim\n");
+	PPrint ("PAD : A jump/OK, B/X fire\n");
+	PPrint ("PAD : Start = OK, Back = No\n");
 	CPPrint ("");
 	PGet ();
 }
@@ -847,6 +851,11 @@ void TitleTimer (void)
 
 void WaitTitle (void)
 {
+	GamepadEdge edge;
+	GamepadState pressed;
+
+	/* A button held when the wait starts does not skip it: only a fresh press does. */
+	gamepad_edge_reset (&edge);
 	while (titletime < 20 && !devmenu_has_level_jump())
 	{
 		platform_update ();
@@ -855,8 +864,13 @@ void WaitTitle (void)
 			ClearKeys ();
 			break;
 		}
-		if (playermode[1] == 2 && JoyButton())
+		gamepad_poll_pressed (&edge, &pressed);
+		if (pressed.a || pressed.b || pressed.start || pressed.select ||
+		    pressed.up || pressed.down || pressed.left || pressed.right)
+		{
+			ClearKeys ();
 			break;
+		}
 		platform_sleep_ms (1);
 	}
 	int8hook = 0;
@@ -1008,7 +1022,9 @@ void DrawTitle (void)
 
 void TitleLoop (void)
 {
-	ControlStruct c;
+	ControlStruct k;
+	GamepadEdge edge;
+	GamepadState pressed;
 	register int16_t i;
 
 	noendscreen = 0;
@@ -1029,6 +1045,8 @@ void TitleLoop (void)
 	}
 
 	i = originxglobal = 0;
+	/* A pad button held before the title appears does not start the game: fresh press only. */
+	gamepad_edge_reset (&edge);
 	do
 	{
 		if (i > 200 && i <= 280)
@@ -1046,10 +1064,11 @@ void TitleLoop (void)
 			EGAMAPMASK(15);
 			CopyEGA (80,200,0x4000,0);
 		}
-		c = ControlPlayer (1);
+		k = ControlKBD ();
+		gamepad_poll_pressed (&edge, &pressed);
 		if (devmenu_has_level_jump ())
 			break;
-	} while (!(c.button1 || keydown[0x39]));
+	} while (!(k.button1 || keydown[0x39] || pressed.a || pressed.start));
 
 	ClearKeys ();
 	PlaySound (LEVELSTARTSND);

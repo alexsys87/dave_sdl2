@@ -19,6 +19,7 @@
  */
 
 #include "dd2.h"
+#include "gamepad.h"
 #define EXTENSION "DD2"
 
 /*
@@ -65,10 +66,26 @@ void calibratekeys (void);
 
 void CalibrateJoy (int16_t joynum)
 {
+  char line[40];
+  int n;
+
   (void)joynum;
-  ExpWin (24,3);
-  CPPrint ("Joystick is not supported in\n");
-  CPPrint ("this keyboard port.");
+  n = gamepad_count();
+  ExpWin (32,17);
+  CPPrint ("SDL2 GameController\n");
+  CPPrint ("-------------------\n");
+  if (n > 0)
+    snprintf (line, sizeof(line), "Pads connected: %d\n", n);
+  else
+    strcpy (line, "Pads connected: none\n");
+  CPPrint (line);
+  PPrint ("\nD-pad/stick: move + aim\n");
+  PPrint ("A          : jump / OK\n");
+  PPrint ("B X LB RB  : fire / cancel\n");
+  PPrint ("LT RT      : fire\n");
+  PPrint ("Start      : start / OK\n");
+  PPrint ("Back       : cancel (N)\n");
+  CPPrint ("\nPress any button\n");
   PGet ();
 }
 /////////////////////////////
@@ -252,6 +269,12 @@ ControlStruct ControlKBD (void)
      ymove=0;
  ControlStruct action;
 
+ action.dir = nodir;
+ action.button1 = 0;
+ action.button2 = 0;
+ action.start = 0;
+ action.select = 0;
+
  if (keydown [(unsigned char)key[north]])
   ymove=-1;
  if (keydown [(unsigned char)key[east]])
@@ -313,23 +336,36 @@ ControlStruct ControlKBD (void)
 
 void ReadJoystick (int16_t joynum,int16_t *xcount,int16_t *ycount)
 {
+  GamepadState st;
+
   (void)joynum;
-  *xcount = 500;
-  *ycount = 500;
+  gamepad_poll (&st);
+  if (xcount)
+    *xcount = (int16_t)(st.left ? 0 : (st.right ? 1000 : 500));
+  if (ycount)
+    *ycount = (int16_t)(st.up ? 0 : (st.down ? 1000 : 500));
 }
 
 int JoyButton (void)
 {
-  return 0;
+  GamepadState st;
+
+  gamepad_poll (&st);
+  return (st.a || st.b || st.start || st.select) ? 1 : 0;
 }
 
 ControlStruct ControlJoystick (int16_t joynum)
 {
   ControlStruct action;
+  GamepadState st;
+
   (void)joynum;
-  action.dir = nodir;
-  action.button1 = 0;
-  action.button2 = 0;
+  gamepad_poll (&st);
+  action.dir = gamepad_dir_from_state (&st);
+  action.button1 = st.a ? 1 : 0;
+  action.button2 = st.b ? 1 : 0;
+  action.start = st.start ? 1 : 0;
+  action.select = st.select ? 1 : 0;
   return action;
 }
 
@@ -345,17 +381,16 @@ ControlStruct ControlJoystick (int16_t joynum)
 
 ControlStruct ControlPlayer (int16_t player)
 {
- switch (playermode[player])
- {
-   case keyboard : return ControlKBD ();
-   case joystick1: return ControlJoystick(1);
-   case joystick2: return ControlJoystick(2);
-   case mouse:
-   case demo:
-   default: break;
- }
+ ControlStruct action;
+ GamepadState st;
 
- return ControlKBD();
+ (void)player;
+ /* The keyboard is always active (F3 only remaps its keys); the SDL2 gamepad state is
+  * OR-merged on top of it, so both can be used at the same time. */
+ action = ControlKBD ();
+ gamepad_poll (&st);
+ gamepad_merge_state (&st, &action);
+ return action;
 }
 
 
@@ -396,9 +431,12 @@ void ClearKeys (void)
 
 void Ack(void)
 {
-  ControlStruct c;
+  ControlStruct k;
+  GamepadEdge edge;
+  GamepadState pressed;
 
   ClearKeys();
+  gamepad_edge_reset(&edge);
   while (1)
   {
     platform_update();
@@ -407,8 +445,10 @@ void Ack(void)
       NBKscan&=0x7f;
       return;
     }
-    c = ControlPlayer(1);
-    if (c.button1 || c.button2)
+    k = ControlKBD();
+    gamepad_poll_pressed(&edge, &pressed);
+    if (k.button1 || k.button2 ||
+        pressed.a || pressed.b || pressed.start || pressed.select)
       return;
     platform_sleep_ms(1);
   }
@@ -1177,15 +1217,32 @@ void PPrint (const char *str)
 //
 /////////////////////////
 
+static int16_t pad_ascii_poll (GamepadEdge *edge)
+{
+  GamepadState pressed;
+
+  gamepad_poll_pressed (edge, &pressed);
+  if (pressed.a || pressed.start)
+    return 'y';
+  if (pressed.b || pressed.select)
+    return 'n';
+  return 0;
+}
+
 int16_t PGet (void)
 {
- int16_t oldx;
+ int16_t oldx,key;
+ GamepadEdge edge;
 
  oldx=px;
 
  ClearKeys();
+ gamepad_edge_reset(&edge);
  while (!(NoBiosKey(1)&0xff))
  {
+   key = pad_ascii_poll (&edge);
+   if (key)
+     return key;
    DrawPchar ('_');
    WaitVBL (5);
    px=oldx;
@@ -1193,6 +1250,9 @@ int16_t PGet (void)
    px=oldx;
    if (NoBiosKey(1)&0xff)		// slight response improver
      break;
+   key = pad_ascii_poll (&edge);
+   if (key)
+     return key;
    WaitVBL (5);
  }
  px=oldx;

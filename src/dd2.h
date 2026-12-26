@@ -150,6 +150,10 @@ typedef enum { north, northeast, east, southeast, south, southwest, west,
 typedef struct {
     dirtype dir;
     uint8_t button1, button2;
+    /* Port extension for SDL2 gamepads: Start / Back buttons (0 for the keyboard and for
+     * the original joystick emulation).  The game itself only reads button1/button2/dir;
+     * these two let the menus, title screen and dialogs accept a pad without a keyboard. */
+    uint8_t start, select;
 } ControlStruct;
 
 typedef enum { keyboard, mouse, joystick1, joystick2, demo } inputtype;

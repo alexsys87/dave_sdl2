@@ -1,4 +1,5 @@
 #include "dd2.h"
+#include "gamepad.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -273,6 +274,7 @@ void platform_modal_end(void) {
 int platform_modal_update(void) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
+        gamepad_handle_event(&ev);
         if (ev.type == SDL_QUIT) {
             platform_shutdown();
             exit(0);
@@ -309,6 +311,7 @@ void platform_update(void) {
     if (!g_initialized) return;
 
     while (SDL_PollEvent(&ev)) {
+        gamepad_handle_event(&ev);
         if (ev.type == SDL_QUIT) {
             platform_shutdown();
             exit(0);
@@ -417,6 +420,9 @@ int platform_init(int headless) {
     g_audio = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
     if (g_audio) SDL_PauseAudioDevice(g_audio, 0);
 
+    /* Optional SDL2 GameController layer; the --smoke-test headless run skips it. */
+    if (!headless) gamepad_init();
+
     g_tick_next_us = 0.0;
     g_frame_next_us = elapsed_us() + 1000000.0 / 70.0;
     g_initialized = 1;
@@ -425,6 +431,7 @@ int platform_init(int headless) {
 }
 
 void platform_shutdown(void) {
+    gamepad_shutdown();
     if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
     if (g_texture) { SDL_DestroyTexture(g_texture); g_texture = NULL; }
     if (g_renderer) { SDL_DestroyRenderer(g_renderer); g_renderer = NULL; }

@@ -4,6 +4,7 @@
  * sweeping, then waits a few seconds; 'I' shows the Gamer's Edge panel.
  */
 #include "dd2.h"
+#include "gamepad.h"
 #include <math.h>
 
 void ScaleLine(int pixels, const uint8_t *scaleptr, const uint8_t *picptr,
@@ -177,6 +178,8 @@ void Intro(void) {
     uint16_t upofs[2], upwidth[2], upheight[2];
     float wx, wy, z, angle, t, sina, cosa, focal, scale, ystep, xradius, startz, yoffset, xoffset;
     int page, frame;
+    GamepadEdge pad_edge;
+    GamepadState pad_pressed;
 
     screenofs = 0;
     Bar(0, 0, 40, 200, 0);
@@ -261,9 +264,16 @@ void Intro(void) {
 
     platform_sound_stop_tone();
 
+    gamepad_edge_reset(&pad_edge); /* a pad button held earlier must not skip the intro */
     for (i = 0; i < 200; i++) {
         WaitVBL(1);
         if (devmenu_has_level_jump()) break;
+        gamepad_poll_pressed(&pad_edge, &pad_pressed);
+        if (pad_pressed.a || pad_pressed.b || pad_pressed.start || pad_pressed.select ||
+            pad_pressed.up || pad_pressed.down || pad_pressed.left || pad_pressed.right) {
+            ClearKeys();
+            break;
+        }
         if (NBKscan > 127) {
             if (NBKscan == 0x97) {
                 screenofs = (uint16_t)(bufferofs ^ 0x4000);
